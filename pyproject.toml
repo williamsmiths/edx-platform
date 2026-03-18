@@ -1,0 +1,6 @@
+[tool.uv.extra-build-dependencies]
+# `loremipsum`'s build expects `pkg_resources` (from setuptools) but does not
+# declare it as a build dependency. When building wheels in isolated mode, uv
+# needs this hint to succeed.
+loremipsum = ["pkg_resources"]
+
