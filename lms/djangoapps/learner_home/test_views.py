@@ -93,11 +93,6 @@ class TestGetPlatformSettings(TestCase):
 class TestGetUserAccountConfirmationInfo(SharedModuleStoreTestCase):
     """Tests for get_user_account_confirmation_info"""
 
-    MOCK_SETTINGS = {
-        "ACTIVATION_EMAIL_SUPPORT_LINK": "activation.example.com",
-        "SUPPORT_SITE_LINK": "support.example.com",
-    }
-
     @classmethod
     def mock_response(cls):
         return {
@@ -109,7 +104,6 @@ class TestGetUserAccountConfirmationInfo(SharedModuleStoreTestCase):
         super().setUp()
         self.user = UserFactory()
 
-    @patch.multiple("django.conf.settings", **MOCK_SETTINGS)
     @ddt.data(True, False)
     def test_is_needed(self, user_is_active):
         """Email confirmation is needed when the user is not active"""
@@ -119,34 +113,26 @@ class TestGetUserAccountConfirmationInfo(SharedModuleStoreTestCase):
 
         assert user_account_confirmation_info["isNeeded"] == (not user_is_active)
 
-    @patch(
-        "django.conf.settings.ACTIVATION_EMAIL_SUPPORT_LINK",
-        MOCK_SETTINGS["ACTIVATION_EMAIL_SUPPORT_LINK"],
-    )
-    def test_email_url_support_link(self):
-        # Given an ACTIVATION_EMAIL_SUPPORT_LINK is supplied
-        # When I get user account confirmation info
+    @patch("django.conf.settings.LMS_ROOT_URL", "https://lms.example.com")
+    def test_send_email_url_is_lms_activation_api(self):
+        # sendEmailUrl must be the LMS POST endpoint (learner dashboard MFE posts here)
         user_account_confirmation_info = get_user_account_confirmation_info(self.user)
-
-        # Then that link should be returned as the sendEmailUrl
         self.assertEqual(
             user_account_confirmation_info["sendEmailUrl"],
-            self.MOCK_SETTINGS["ACTIVATION_EMAIL_SUPPORT_LINK"],
+            "https://lms.example.com/api/send_account_activation_email",
         )
 
     @patch("lms.djangoapps.learner_home.views.configuration_helpers")
-    @patch("django.conf.settings.SUPPORT_SITE_LINK", MOCK_SETTINGS["SUPPORT_SITE_LINK"])
-    def test_email_url_support_fallback_link(self, mock_config_helpers):
-        # Given an ACTIVATION_EMAIL_SUPPORT_LINK is NOT supplied
-        mock_config_helpers.get_value.return_value = None
-
-        # When I get user account confirmation info
+    def test_send_email_url_uses_site_lms_root(self, mock_config_helpers):
+        mock_config_helpers.get_value.side_effect = (
+            lambda key, default=None: "https://site-lms.example.com"
+            if key == "LMS_ROOT_URL"
+            else default
+        )
         user_account_confirmation_info = get_user_account_confirmation_info(self.user)
-
-        # Then sendEmailUrl falls back to SUPPORT_SITE_LINK
         self.assertEqual(
             user_account_confirmation_info["sendEmailUrl"],
-            self.MOCK_SETTINGS["SUPPORT_SITE_LINK"],
+            "https://site-lms.example.com/api/send_account_activation_email",
         )
 
 

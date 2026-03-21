@@ -82,16 +82,17 @@ def get_platform_settings():
 def get_user_account_confirmation_info(user):
     """Determine if a user needs to verify their account and related URL info"""
 
-    activation_email_support_link = (
-        configuration_helpers.get_value(
-            "ACTIVATION_EMAIL_SUPPORT_LINK", settings.ACTIVATION_EMAIL_SUPPORT_LINK
-        )
-        or settings.SUPPORT_SITE_LINK
-    )
+    # POST target for resending activation must be the LMS API (same as legacy
+    # dashboard.html sendAccountActivationEmail), not SUPPORT_SITE_LINK or an MFE URL.
+    lms_root = configuration_helpers.get_value("LMS_ROOT_URL", settings.LMS_ROOT_URL) or ""
+    lms_root = lms_root.rstrip("/")
+    if not lms_root:
+        lms_root = (settings.LMS_ROOT_URL or "").rstrip("/")
+    send_email_url = f"{lms_root}{reverse('send_account_activation_email')}"
 
     email_confirmation = {
         "isNeeded": not user.is_active,
-        "sendEmailUrl": activation_email_support_link,
+        "sendEmailUrl": send_email_url,
     }
 
     return email_confirmation
